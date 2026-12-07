@@ -146,10 +146,30 @@
       <div class="library-picker">
         <label for="quickRecipeSearch">Choose from your Food Library</label>
         <div class="quick-recipe-search"><span aria-hidden="true">⌕</span><input id="quickRecipeSearch" type="search" placeholder="Search recipes or ingredients…" autocomplete="off"></div>
+        <div class="quick-recipe-tools">
+          <div class="filter-group" id="quickRecipeFilters" role="group" aria-label="Filter saved recipes">
+            <button type="button" class="filter-chip active" data-quick-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="filter-chip" data-quick-filter="breakfast" aria-pressed="false">Breakfast</button>
+            <button type="button" class="filter-chip" data-quick-filter="meal" aria-pressed="false">Meals</button>
+            <button type="button" class="filter-chip" data-quick-filter="side" aria-pressed="false">Sides</button>
+            <button type="button" class="filter-chip" data-quick-filter="high-protein" aria-pressed="false">High protein</button>
+          </div>
+          <label class="quick-recipe-sort">Sort by<select id="quickRecipeSort"><option value="az">Name A–Z</option><option value="za">Name Z–A</option><option value="protein-high">Protein high–low</option><option value="protein-low">Protein low–high</option></select></label>
+        </div>
         <label class="sr-only" for="recipeQuickSelect">Matching foods and recipes</label>
         <select id="recipeQuickSelect"><option value="">Select a saved recipe…</option></select>
         <small id="quickRecipeStatus" aria-live="polite">Optional — search or select a recipe to fill in all macro fields below.</small>
       </div>
+      <section id="recipeEntryEditor" class="recipe-entry-editor full" hidden aria-label="Ingredients for this entry">
+        <div class="ingredient-editor-head">
+          <div><strong>Ingredients for this entry</strong><small>Changes here apply to this day’s entry only.</small></div>
+          <button id="addRecipeEntryRow" type="button" class="ghost-button">＋ Add ingredient</button>
+        </div>
+        <label class="recipe-variation-name">Name for saved variation<input id="recipeEntryName" placeholder="e.g. Russet Potato Fries — larger serving"></label>
+        <div class="ingredient-editor" id="recipeEntryRows"></div>
+        <div class="builder-total"><span>Adjusted recipe total</span><strong id="recipeEntryTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
+        <div class="recipe-entry-actions"><small id="recipeEntryStatus" aria-live="polite">Editing this entry won’t change the saved recipe.</small><button id="saveRecipeVariation" type="button" class="library-save-button" hidden>Save as new recipe</button></div>
+      </section>
       <label class="full">Food name<input id="foodName" required placeholder="e.g. Chicken salad ranch"></label>
       <label class="full">Serving / amount used<input id="foodServing" placeholder="e.g. 196g, 1 cup, 2 slices"></label>
       <label class="full">Quantity
@@ -218,6 +238,7 @@
       </div>
       <div class="backup-option"><div><strong>Download private backup</strong><p>Includes every saved week, recipe, recipe edit, goal, weight check-in, and preference.</p></div><button id="downloadBackup" class="primary-button" type="button">Download JSON</button></div>
       <div class="backup-option"><div><strong>Restore from backup</strong><p>Use a previous Daily Fuel JSON file to replace the data currently saved in this browser.</p></div><button id="chooseBackupFile" class="ghost-button" type="button">Choose JSON file</button><input id="backupFileInput" type="file" accept="application/json,.json" hidden></div>
+      <div class="backup-option"><div><strong>Share Food Library only</strong><p>Export or replace recipes without changing saved weeks, goals, weight check-ins, or preferences.</p></div><div class="backup-actions"><button id="downloadFoodLibrary" class="primary-button" type="button">Download library</button><button id="chooseFoodLibraryFile" class="ghost-button" type="button">Import library</button><input id="foodLibraryFileInput" type="file" accept="application/json,.json" hidden></div></div>
       <div class="backup-reminder"><strong>Simple routine</strong><ol><li>Keep using Daily Fuel normally.</li><li>Download a backup after meaningful changes.</li><li>Keep that private JSON in OneDrive, Google Drive, Dropbox, or another safe location.</li></ol></div>
     </div>
   </dialog>

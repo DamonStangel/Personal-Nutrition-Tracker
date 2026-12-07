@@ -1,4 +1,5 @@
 const MEALS = ["Breakfast", "Lunch", "Dinner", "Snacks", "Shake"];
+const RETIRED_DEFAULT_SHAKE = "Force Creatine gummy 5g";
 const DEFAULT_GOALS = { calories: 2000, protein: 150, carbs: 225, fat: 65, sugar: 40 };
 let GOALS = {...DEFAULT_GOALS,...JSON.parse(localStorage.getItem("daily-fuel-goals") || "{}")};
 let weekOffset = 0;
@@ -8,9 +9,12 @@ let currentPage = "weekly";
 let editingFood = null;
 let editingRecipeId = null;
 let activeDayDetail = null;
+let recipeEntryBaseName = "";
+let recipeEntryType = "meal";
+let recipeEntryBaseline = "";
 let deletedRecipeNames = JSON.parse(localStorage.getItem("daily-fuel-deleted-recipes") || "[]");
 
-const RECIPES = [
+const BUILTIN_RECIPES = [
   ["Example Protein Oatmeal","breakfast",390,31,52,8,10,["Rolled oats","Protein powder","Milk","Berries"]],
   ["Example Chicken Rice Bowl","meal",520,48,58,12,6,["Chicken breast","Rice","Mixed vegetables","Sauce"]],
   ["Example Turkey Wrap","meal",410,36,39,12,5,["Turkey breast","Whole-wheat wrap","Cheese","Lettuce"]],
@@ -18,6 +22,7 @@ const RECIPES = [
   ["Example Yogurt Snack","side",190,20,22,3,12,["Greek yogurt","Berries","Honey"]]
 ].map(([name,type,cal,p,c,fat,s,ingredients],id)=>({id,name,type,cal,p,c,fat,s,ingredients,rows:RECIPE_DETAILS[name] || []}));
 
+const RECIPES = BUILTIN_RECIPES.map(recipe=>({...recipe}));
 const importedRecipes = JSON.parse(localStorage.getItem("daily-fuel-imported-recipes") || "[]");
 importedRecipes.forEach((recipe,index)=>{ if(!RECIPES.some(existing=>existing.name.toLowerCase()===String(recipe.name).toLowerCase())) RECIPES.push({...recipe,id:`imported-${index}`}); });
 const savedRecipes = JSON.parse(localStorage.getItem("daily-fuel-custom-recipes") || "[]");
@@ -42,6 +47,29 @@ function blankWeek() {
 function getWeekKey() { const d = getSunday(); return d.toISOString().slice(0,10); }
 function getSunday() { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate() - d.getDay() + weekOffset * 7); return d; }
 function defaultShakeNames(){ try{return JSON.parse(localStorage.getItem("daily-fuel-default-shake-items")||"[]").filter(Boolean).slice(0,2);}catch{return [];} }
+function removeRetiredCreatineDefault(){
+  try{
+    const defaults=JSON.parse(localStorage.getItem("daily-fuel-default-shake-items")||"[]");
+    if(Array.isArray(defaults)){
+      const active=defaults.filter(name=>String(name).toLowerCase()!==RETIRED_DEFAULT_SHAKE.toLowerCase());
+      if(active.length!==defaults.length)localStorage.setItem("daily-fuel-default-shake-items",JSON.stringify(active));
+    }
+  }catch{}
+  const currentWeek=getWeekKey();
+  for(let index=0;index<localStorage.length;index++){
+    const key=localStorage.key(index), match=key?.match(/^daily-fuel-(\d{4}-\d{2}-\d{2})$/);
+    if(!match||match[1]<currentWeek)continue;
+    try{
+      const data=JSON.parse(localStorage.getItem(key)); let changed=false;
+      Object.values(data).forEach(meals=>{
+        if(!Array.isArray(meals?.Shake))return;
+        const retained=meals.Shake.filter(food=>String(food?.[0]).toLowerCase()!==RETIRED_DEFAULT_SHAKE.toLowerCase());
+        if(retained.length!==meals.Shake.length){meals.Shake=retained;changed=true;}
+      });
+      if(changed)localStorage.setItem(key,JSON.stringify(data));
+    }catch{}
+  }
+}
 function applyDefaultShakes(data){
   let changed=false;
   defaultShakeNames().forEach(name=>{ const recipe=RECIPES.find(item=>item.name.toLowerCase()===String(name).toLowerCase()); if(!recipe)return; Object.values(data).forEach(meals=>{ meals.Shake ||= []; if(meals.Shake.some(food=>String(food[0]).toLowerCase()===recipe.name.toLowerCase()))return; meals.Shake.push([recipe.name,recipe.cal,recipe.p,recipe.c,recipe.fat,recipe.s,1,"1 serving"]); changed=true; }); });
@@ -104,13 +132,16 @@ function render() {
 document.querySelector("#mobileDayTabs").addEventListener("click",e=>{ const tab=e.target.closest("[data-day-tab]"); if(!tab)return; document.querySelector(`[data-day-card="${tab.dataset.dayTab}"]`)?.scrollIntoView({behavior:"smooth",block:"nearest",inline:"start"}); document.querySelectorAll("[data-day-tab]").forEach(button=>button.classList.toggle("active",button===tab)); });
 document.querySelector("#weekGrid").addEventListener("scroll",e=>{ if(innerWidth>700)return; const cards=[...e.currentTarget.querySelectorAll("[data-day-card]")]; if(!cards.length)return; const closest=cards.reduce((best,card)=>Math.abs(card.offsetLeft-e.currentTarget.scrollLeft)<Math.abs(best.offsetLeft-e.currentTarget.scrollLeft)?card:best); document.querySelectorAll("[data-day-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.dayTab===closest.dataset.dayCard)); },{passive:true});
 
+function filterAndSortRecipes(term="",filter="all",sort="az") {
+  const query=term.trim().toLowerCase();
+  return RECIPES.filter(recipe=>{
+    const searchHit=!query||`${recipe.name} ${(recipe.ingredients||[]).join(" ")}`.toLowerCase().includes(query);
+    const filterHit=filter==="all"||recipe.type===filter||(filter==="high-protein"&&recipe.p>=40);
+    return searchHit&&filterHit;
+  }).sort((a,b)=>sort==="za"?b.name.localeCompare(a.name):sort==="protein-high"?b.p-a.p||a.name.localeCompare(b.name):sort==="protein-low"?a.p-b.p||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
+}
 function renderLibrary() {
-  const term = document.querySelector("#recipeSearch").value.trim().toLowerCase();
-  const matches = RECIPES.filter(r => {
-    const searchHit = !term || `${r.name} ${r.ingredients.join(" ")}`.toLowerCase().includes(term);
-    const filterHit = activeRecipeFilter === "all" || r.type === activeRecipeFilter || (activeRecipeFilter === "high-protein" && r.p >= 40);
-    return searchHit && filterHit;
-  }).sort((a,b)=>activeRecipeSort==="za"?b.name.localeCompare(a.name):activeRecipeSort==="protein-high"?b.p-a.p||a.name.localeCompare(b.name):activeRecipeSort==="protein-low"?a.p-b.p||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
+  const matches = filterAndSortRecipes(document.querySelector("#recipeSearch").value,activeRecipeFilter,activeRecipeSort);
   document.querySelector("#recipeCount").textContent = RECIPES.length;
   document.querySelector("#recipeGrid").innerHTML = matches.length ? matches.map(r => `<article class="recipe-card"><div class="recipe-top"><div><span class="recipe-type">${r.type}</span><h3>${r.name}</h3></div><span class="protein-badge">${tidy(r.p)}p</span></div><div class="recipe-macros"><div><strong>${tidy(r.cal)}</strong><small>cal</small></div><div><strong>${tidy(r.c)}g</strong><small>carbs</small></div><div><strong>${tidy(r.fat)}g</strong><small>fat</small></div><div><strong>${tidy(r.s)}g</strong><small>sugar</small></div></div><p class="ingredient-preview">${r.ingredients.slice(0,3).join(" · ")}${r.ingredients.length>3?" · +more":""}</p><div class="recipe-actions"><button class="recipe-details" data-details="${r.id}">View</button><button class="recipe-edit" data-edit-recipe="${r.id}">Edit</button><button class="add-recipe" data-recipe="${r.id}">＋ Add</button><button class="delete-recipe" data-delete-recipe="${r.id}" aria-label="Delete ${escapeHtml(r.name)}" title="Delete recipe">×</button></div></article>`).join("") : `<div class="empty-library"><h3>No recipes found</h3><p>Try another search or filter.</p></div>`;
 }
@@ -173,7 +204,7 @@ function saveRecipeChanges() {
 
 function prefillRecipe(recipe) {
   openFood("Monday", recipe.type === "breakfast" ? "Breakfast" : recipe.type === "side" ? "Dinner" : "Lunch");
-  document.querySelector("#foodName").value=recipe.name; document.querySelector("#foodServing").value="1 serving"; [["Calories",recipe.cal],["Protein",recipe.p],["Carbs",recipe.c],["Fat",recipe.fat],["Sugar",recipe.s]].forEach(([k,v])=>document.querySelector(`#food${k}`).value=v);
+  document.querySelector("#foodName").value=recipe.name; document.querySelector("#foodServing").value="1 serving"; [["Calories",recipe.cal],["Protein",recipe.p],["Carbs",recipe.c],["Fat",recipe.fat],["Sugar",recipe.s]].forEach(([k,v])=>document.querySelector(`#food${k}`).value=v); openRecipeEntryEditor(recipe);
 }
 
 function saveLoggedMeal(day,meal) {
@@ -277,6 +308,28 @@ function downloadBackup(){
   const backup={format:"daily-fuel-backup",version:1,exportedAt,libraryRecipes:RECIPES.map(({id,...recipe})=>recipe),storage:backupStorageSnapshot()};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}), link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=`daily-fuel-private-backup-${exportedAt.slice(0,10)}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),1000); updateBackupStatus();
 }
+function downloadFoodLibrary(){
+  const exportedAt=new Date().toISOString(), library={format:"daily-fuel-library",version:1,exportedAt,recipes:RECIPES.map(({id,...recipe})=>recipe)};
+  const blob=new Blob([JSON.stringify(library,null,2)],{type:"application/json"}),link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=`daily-fuel-library-${exportedAt.slice(0,10)}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+async function importFoodLibrary(file){
+  let library; try{library=JSON.parse(await file.text());}catch{showAppModal({title:"That file could not be read",message:"Choose a valid Daily Fuel Food Library JSON file.",confirmText:"Got it"});return;}
+  const recipes=library?.recipes;
+  const validRecipe=recipe=>recipe&&typeof recipe.name==="string"&&recipe.name.trim()&&["breakfast","meal","side"].includes(recipe.type)&&["cal","p","c","fat","s"].every(key=>Number.isFinite(Number(recipe[key])))&&Array.isArray(recipe.ingredients)&&recipe.ingredients.every(ingredient=>typeof ingredient==="string")&&Array.isArray(recipe.rows)&&recipe.rows.every(row=>Array.isArray(row)&&row.length>=7&&typeof row[0]==="string"&&typeof row[1]==="string"&&row.slice(2,7).every(value=>Number.isFinite(Number(value))));
+  const duplicateNames=Array.isArray(recipes)&&new Set(recipes.map(recipe=>String(recipe?.name||"").trim().toLowerCase())).size!==recipes.length;
+  if(library?.format!=="daily-fuel-library"||!Array.isArray(recipes)||recipes.some(recipe=>!validRecipe(recipe))||duplicateNames){document.querySelector("#backupDialog").close();showAppModal({title:"This is not a valid Food Library file",message:"Choose a Daily Fuel Food Library JSON file with complete, uniquely named recipes.",confirmText:"Got it"});return;}
+  document.querySelector("#backupDialog").close();
+  const approved=await showAppModal({title:"Replace this Food Library?",message:`This file contains ${recipes.length} recipes. It will replace recipes and recipe edits only. Saved meals, goals, weight check-ins, and preferences in this browser will stay as they are.`,confirmText:"Replace Food Library",cancelText:"Cancel",tone:"danger"});
+  if(!approved)return;
+  const incoming=new Map(recipes.map(recipe=>[recipe.name.trim().toLowerCase(),recipe])),builtinNames=new Set(BUILTIN_RECIPES.map(recipe=>recipe.name.toLowerCase())),overrides={},deleted=[];
+  BUILTIN_RECIPES.forEach(recipe=>{const match=incoming.get(recipe.name.toLowerCase());if(match)overrides[String(recipe.id)]=match;else deleted.push(recipe.name.toLowerCase());});
+  const imported=recipes.filter(recipe=>!builtinNames.has(recipe.name.trim().toLowerCase()));
+  localStorage.setItem("daily-fuel-imported-recipes",JSON.stringify(imported));
+  localStorage.setItem("daily-fuel-custom-recipes","[]");
+  localStorage.setItem("daily-fuel-recipe-overrides",JSON.stringify(overrides));
+  localStorage.setItem("daily-fuel-deleted-recipes",JSON.stringify(deleted));
+  location.reload();
+}
 async function restoreBackup(file){
   let backup; try{ backup=JSON.parse(await file.text()); }catch{ showAppModal({title:"That file could not be read",message:"Choose a valid Daily Fuel JSON backup file.",confirmText:"Got it"}); return; }
   if(backup?.format!=="daily-fuel-backup"||!backup.storage||typeof backup.storage!=="object"||!Array.isArray(backup.libraryRecipes)){ showAppModal({title:"This is not a Daily Fuel backup",message:"The selected JSON file does not contain the expected backup information.",confirmText:"Got it"}); return; }
@@ -286,7 +339,7 @@ async function restoreBackup(file){
   Object.keys(localStorage).filter(key=>key.startsWith("daily-fuel-")).forEach(key=>localStorage.removeItem(key));
   const rebuiltLibraryKeys=new Set(["daily-fuel-custom-recipes","daily-fuel-recipe-overrides","daily-fuel-imported-recipes"]);
   Object.entries(backup.storage).forEach(([key,value])=>{ if(key.startsWith("daily-fuel-")&&!rebuiltLibraryKeys.has(key)&&typeof value==="string")localStorage.setItem(key,value); });
-  localStorage.setItem("daily-fuel-imported-recipes",JSON.stringify(backup.libraryRecipes)); localStorage.setItem("daily-fuel-last-backup",new Date().toISOString()); location.reload();
+  localStorage.setItem("daily-fuel-imported-recipes",JSON.stringify(backup.libraryRecipes)); removeRetiredCreatineDefault(); localStorage.setItem("daily-fuel-last-backup",new Date().toISOString()); location.reload();
 }
 function mealItemRow(values=["","",0,0,0,0,0]) {
   const row=document.createElement("div"); row.className="meal-item-row";
@@ -294,6 +347,42 @@ function mealItemRow(values=["","",0,0,0,0,0]) {
   row.querySelectorAll("input").forEach(input=>input.addEventListener("input",updateQuickMealTotal));
   row.querySelector(".remove-meal-item").addEventListener("click",()=>{ row.remove(); updateQuickMealTotal(); });
   document.querySelector("#mealItemEditor").append(row);
+}
+function recipeEntryRow(values=["","",0,0,0,0,0]){
+  const row=document.createElement("div"); row.className="meal-item-row recipe-entry-row";
+  row.innerHTML=`<input class="meal-ing-name" placeholder="Ingredient" aria-label="Ingredient" value="${escapeHtml(values[0]||"")}"><input class="meal-ing-qty" placeholder="Amount used" aria-label="Amount used" value="${escapeHtml(values[1]||"")}">${["cal","p","c","f","s"].map((key,index)=>`<input class="meal-ing-${key}" type="number" min="0" step="0.1" aria-label="${key}" placeholder="${key}" value="${values[index+2]??0}">`).join("")}<button type="button" class="remove-meal-item" aria-label="Remove ingredient">×</button>`;
+  row.querySelectorAll("input").forEach(input=>input.addEventListener("input",updateRecipeEntryTotal));
+  row.querySelector(".remove-meal-item").addEventListener("click",()=>{row.remove();updateRecipeEntryTotal();});
+  document.querySelector("#recipeEntryRows").append(row);
+}
+function recipeEntryRows(){ return [...document.querySelectorAll("#recipeEntryRows .recipe-entry-row")].map(row=>[row.querySelector(".meal-ing-name").value.trim(),row.querySelector(".meal-ing-qty").value.trim(),...["cal","p","c","f","s"].map(key=>tidy(Number(row.querySelector(`.meal-ing-${key}`).value)||0))]); }
+function openRecipeEntryEditor(recipe,rows=recipe?.rows){
+  recipeEntryBaseName=recipe?.name||document.querySelector("#foodName").value.trim(); recipeEntryType=recipe?.type||"meal";
+  document.querySelector("#recipeEntryEditor").hidden=false; document.querySelector("#foodDialog").classList.add("meal-entry-dialog");
+  document.querySelector("#recipeEntryName").value=`${recipeEntryBaseName} (variation)`;
+  document.querySelector("#recipeEntryRows").innerHTML=`<div class="meal-item-columns"><span>Ingredient</span><span>Amount used</span><span>Calories</span><span>Protein</span><span>Carbs</span><span>Fats</span><span>Sugars</span><span></span></div>`;
+  const initialRows=Array.isArray(rows)&&rows.length?rows:[[recipeEntryBaseName,"1 serving",recipe?.cal||0,recipe?.p||0,recipe?.c||0,recipe?.fat||0,recipe?.s||0]];
+  initialRows.forEach(recipeEntryRow); recipeEntryBaseline=JSON.stringify(recipeEntryRows());
+  document.querySelector("#saveRecipeVariation").hidden=true;
+  document.querySelector("#recipeEntryStatus").textContent="Editing this entry won’t change the saved recipe.";
+  updateRecipeEntryTotal();
+}
+function updateRecipeEntryTotal(){
+  const rows=recipeEntryRows(), total=calculatedRecipeTotal(rows);
+  document.querySelector("#recipeEntryTotal").textContent=macroText(total);
+  [["Calories",total.cal],["Protein",total.p],["Carbs",total.c],["Fat",total.fat],["Sugar",total.s]].forEach(([key,value])=>document.querySelector(`#food${key}`).value=tidy(value));
+  const changed=JSON.stringify(rows)!==recipeEntryBaseline;
+  document.querySelector("#saveRecipeVariation").hidden=!changed;
+  document.querySelector("#recipeEntryStatus").textContent=changed?"Your edits apply to this entry. Save them as a separate recipe if you want to reuse them.":"Editing this entry won’t change the saved recipe.";
+  updateQuantityHint();
+}
+function saveRecipeVariation(){
+  const name=document.querySelector("#recipeEntryName").value.trim(), rows=recipeEntryRows();
+  if(!name||!rows.length||rows.some(row=>!row[0]||!row[1])){showAppModal({title:"Name the recipe and complete its ingredients",message:"Enter a name and make sure each ingredient has an amount before saving the variation.",confirmText:"Got it"});return;}
+  if(RECIPES.some(recipe=>recipe.name.toLowerCase()===name.toLowerCase())){showAppModal({title:"That recipe name is already in use",message:"Choose a different name so the saved recipe stays separate from the original.",confirmText:"Got it"});return;}
+  const total=calculatedRecipeTotal(rows),recipeData={name,type:recipeEntryType,...total,ingredients:rows.map(row=>row[0]),rows};
+  const stored=JSON.parse(localStorage.getItem("daily-fuel-custom-recipes")||"[]"); stored.push(recipeData); localStorage.setItem("daily-fuel-custom-recipes",JSON.stringify(stored)); clearRecipeDeletion(name); RECIPES.push({...recipeData,id:`custom-${stored.length-1}`});
+  document.querySelector("#foodName").value=name; document.querySelector("#foodServing").value="1 serving"; recipeEntryBaseName=name; recipeEntryBaseline=JSON.stringify(rows); document.querySelector("#recipeEntryName").value=`${name} (variation)`; document.querySelector("#saveRecipeVariation").hidden=true; document.querySelector("#recipeEntryStatus").textContent=`${name} is saved separately. Add it to the day when you’re ready.`; populateQuickRecipes();
 }
 function quickMealRows(){ return [...document.querySelectorAll(".meal-item-row")].map(row=>[row.querySelector(".meal-ing-name").value.trim(),row.querySelector(".meal-ing-qty").value.trim(),...["cal","p","c","f","s"].map(key=>tidy(Number(row.querySelector(`.meal-ing-${key}`).value)||0))]); }
 function updateQuickMealTotal(){ const rows=quickMealRows(); document.querySelector("#quickMealTotal").textContent=macroText(calculatedRecipeTotal(rows)); }
@@ -306,15 +395,16 @@ function setEntryMode(mode="single") {
   document.querySelector("#saveFood").textContent=fullMeal?"Add meal to day":editingFood?"Save changes":"Add to day";
   document.querySelector("#foodDialogTitle").textContent=fullMeal?"Add full meal":editingFood?"Edit food":"Add food";
   document.querySelector("#saveFoodToLibrary").hidden=fullMeal||!editingFood;
-  document.querySelector("#foodDialog").classList.toggle("meal-entry-dialog",fullMeal);
+  document.querySelector("#foodDialog").classList.toggle("meal-entry-dialog",fullMeal||!document.querySelector("#recipeEntryEditor").hidden);
 }
 function openFood(day="Monday", meal="Breakfast", food=null, index=null) {
   const form=document.querySelector("#foodForm"); form.reset(); editingFood=food ? {day,meal,index} : null;
-  document.querySelector("#quickRecipeSearch").value=""; populateQuickRecipes();
+  document.querySelector("#quickRecipeSearch").value=""; quickRecipe.value=""; populateQuickRecipes(); document.querySelector("#recipeEntryEditor").hidden=true; document.querySelector("#foodDialog").classList.remove("meal-entry-dialog"); document.querySelector("#recipeEntryRows").innerHTML=""; recipeEntryBaseline="";
   document.querySelector("#foodDialogTitle").textContent=food ? "Edit food" : "Add food"; document.querySelector("#saveFood").textContent=food ? "Save changes" : "Add to day";
   document.querySelector("#saveFoodToLibrary").hidden=!food;
   document.querySelector("#foodDay").value=day; document.querySelector("#foodMeal").value=meal;
   if(food){ document.querySelector("#foodName").value=food[0]; document.querySelector("#foodServing").value=food[7]||""; document.querySelector("#foodQuantity").value=food[6]||1; [["Calories",food[1]],["Protein",food[2]],["Carbs",food[3]],["Fat",food[4]],["Sugar",food[5]]].forEach(([k,v])=>document.querySelector(`#food${k}`).value=v); }
+  if(Array.isArray(food?.[8])){ const savedRecipe=RECIPES.find(recipe=>recipe.name.toLowerCase()===String(food[0]).toLowerCase()), type=savedRecipe?.type||(meal==="Breakfast"?"breakfast":"meal"); openRecipeEntryEditor({name:food[0],type,rows:food[8]}); }
   document.querySelector("#mealItemEditor").innerHTML=`<div class="meal-item-columns"><span>Food item</span><span>Amount used</span><span>Calories</span><span>Protein</span><span>Carbs</span><span>Fats</span><span>Sugars</span><span></span></div>`; mealItemRow(); mealItemRow(); updateQuickMealTotal(); setEntryMode("single");
   document.querySelector('[data-entry-mode="meal"]').disabled=Boolean(food);
   updateQuantityHint(); document.querySelector("#foodDialog").showModal(); setTimeout(()=>document.querySelector(food?"#foodName":"#quickRecipeSearch").focus(),50);
@@ -350,9 +440,12 @@ document.querySelector("#settingsButton").addEventListener("click",openBackupDia
 document.querySelector("#mobileSettingsButton").addEventListener("click",openBackupDialog);
 document.querySelector("#closeBackupDialog").addEventListener("click",()=>document.querySelector("#backupDialog").close());
 document.querySelector("#downloadBackup").addEventListener("click",downloadBackup);
+document.querySelector("#downloadFoodLibrary").addEventListener("click",downloadFoodLibrary);
 document.querySelector("#saveDefaultShakes").addEventListener("click",()=>{ const names=[document.querySelector("#defaultShakeOne").value,document.querySelector("#defaultShakeTwo").value].filter((name,index,array)=>name&&array.indexOf(name)===index); localStorage.setItem("daily-fuel-default-shake-items",JSON.stringify(names)); const data=loadWeek(); applyDefaultShakes(data); saveWeek(data); render(); document.querySelector("#backupDialog").close(); showAppModal({title:"Shake defaults saved",message:names.length?`${names.length} default ${names.length===1?"item":"items"} will appear in every day’s Shake section without duplicates.`:"New weeks will no longer receive automatic Shake items.",confirmText:"Done"}); });
 document.querySelector("#chooseBackupFile").addEventListener("click",()=>document.querySelector("#backupFileInput").click());
 document.querySelector("#backupFileInput").addEventListener("change",event=>{ const file=event.target.files[0]; event.target.value=""; if(file)restoreBackup(file); });
+document.querySelector("#chooseFoodLibraryFile").addEventListener("click",()=>document.querySelector("#foodLibraryFileInput").click());
+document.querySelector("#foodLibraryFileInput").addEventListener("change",event=>{ const file=event.target.files[0]; event.target.value=""; if(file)importFoodLibrary(file); });
 document.querySelector("#editDietStart").addEventListener("click",openDietStartDialog);
 document.querySelector("#dietStartForm").addEventListener("submit",event=>{ if(event.submitter?.value==="cancel")return; event.preventDefault(); localStorage.setItem("daily-fuel-diet-start-date",document.querySelector("#dietStartInput").value); document.querySelector("#dietStartDialog").close(); renderDietStart(); });
 document.querySelector("#clearDietStart").addEventListener("click",async()=>{ document.querySelector("#dietStartDialog").close(); if(await showAppModal({title:"Clear diet start date?",message:"The saved start date and Day count will be removed. Your meal entries and streak will not change.",confirmText:"Clear date",cancelText:"Keep date",tone:"danger"})){ localStorage.removeItem("daily-fuel-diet-start-date"); renderDietStart(); } });
@@ -363,7 +456,7 @@ document.querySelector(".entry-mode-toggle").addEventListener("click",event=>{ c
 document.querySelectorAll(".nav-item[data-page]").forEach(b => b.addEventListener("click",()=>switchPage(b.dataset.page)));
 document.querySelector("#recipeSearch").addEventListener("input",renderLibrary);
 document.querySelector("#recipeSort").addEventListener("change",event=>{ activeRecipeSort=event.target.value; renderLibrary(); });
-document.querySelector("#recipeFilters").addEventListener("click",e=>{ const b=e.target.closest("[data-filter]"); if(!b)return; activeRecipeFilter=b.dataset.filter; document.querySelectorAll(".filter-chip").forEach(x=>x.classList.toggle("active",x===b)); renderLibrary(); });
+document.querySelector("#recipeFilters").addEventListener("click",e=>{ const b=e.target.closest("[data-filter]"); if(!b)return; activeRecipeFilter=b.dataset.filter; document.querySelectorAll("#recipeFilters .filter-chip").forEach(x=>x.classList.toggle("active",x===b)); renderLibrary(); });
 document.querySelector("#recipeGrid").addEventListener("click",async e=>{
   const add=e.target.closest("[data-recipe]"), details=e.target.closest("[data-details]"), edit=e.target.closest("[data-edit-recipe]"), remove=e.target.closest("[data-delete-recipe]");
   if(remove){ const recipe=RECIPES.find(x=>String(x.id)===remove.dataset.deleteRecipe); if(recipe)await deleteLibraryRecipe(recipe); return; }
@@ -375,7 +468,9 @@ document.querySelector("#foodForm").addEventListener("submit", e => {
   if (e.submitter?.value === "cancel") return;
   e.preventDefault(); const data=loadWeek(), day=daySelect.value, meal=document.querySelector("#foodMeal").value;
   if(!document.querySelector("#fullMealEntry").hidden){ const rows=quickMealRows(); if(!rows.length||rows.some(row=>!row[0])){ showAppModal({title:"Add at least one complete item",message:"Each meal item needs a name and its macros before the meal can be logged.",confirmText:"Got it"}); return; } rows.forEach(row=>data[day][meal].push([row[0],row[2],row[3],row[4],row[5],row[6],1,row[1]])); saveWeek(data); e.target.reset(); document.querySelector("#foodDialog").close(); render(); if(activeDayDetail)openDayDetail(activeDayDetail); return; }
-  const entry=[document.querySelector("#foodName").value, ...["Calories","Protein","Carbs","Fat","Sugar"].map(k=>tidy(Number(document.querySelector(`#food${k}`).value))),Math.max(1,Number(document.querySelector("#foodQuantity").value)||1),document.querySelector("#foodServing").value.trim()];
+  const hasRecipeBreakdown=!document.querySelector("#recipeEntryEditor").hidden, breakdown=hasRecipeBreakdown?recipeEntryRows():[];
+  if(hasRecipeBreakdown&&(!breakdown.length||breakdown.some(row=>!row[0]||!row[1]))){showAppModal({title:"Complete the ingredient list",message:"Each ingredient needs a name and amount before this entry can be added.",confirmText:"Got it"});return;}
+  const entry=[document.querySelector("#foodName").value, ...["Calories","Protein","Carbs","Fat","Sugar"].map(k=>tidy(Number(document.querySelector(`#food${k}`).value))),Math.max(1,Number(document.querySelector("#foodQuantity").value)||1),document.querySelector("#foodServing").value.trim()]; if(hasRecipeBreakdown)entry.push(breakdown);
   if(editingFood){ data[editingFood.day][editingFood.meal].splice(editingFood.index,1); data[day][meal].push(entry); } else data[day][meal].push(entry);
   saveWeek(data); e.target.reset(); document.querySelector("#foodDialog").close(); render(); if(activeDayDetail)openDayDetail(activeDayDetail);
 });
@@ -392,24 +487,29 @@ setTheme(localStorage.getItem("daily-fuel-theme")==="dark");
 
 const quickRecipe=document.querySelector("#recipeQuickSelect");
 const quickRecipeSearch=document.querySelector("#quickRecipeSearch");
+let activeQuickRecipeFilter="all";
 function populateQuickRecipes(){
-  const selected=quickRecipe.value, term=quickRecipeSearch.value.trim().toLowerCase();
-  const matches=RECIPES.filter(recipe=>!term||recipe.name.toLowerCase().includes(term)||(recipe.ingredients||[]).some(ingredient=>String(ingredient).toLowerCase().includes(term)));
+  const selected=quickRecipe.value, matches=filterAndSortRecipes(quickRecipeSearch.value,activeQuickRecipeFilter,document.querySelector("#quickRecipeSort").value);
   quickRecipe.replaceChildren(new Option(matches.length?"Select a saved recipe…":"No matching foods or recipes",""));
   matches.forEach(recipe=>quickRecipe.add(new Option(`${recipe.name} — ${tidy(recipe.cal)}cal, ${tidy(recipe.p)}p`,String(recipe.id))));
   quickRecipe.disabled=!matches.length;
   if(matches.some(recipe=>String(recipe.id)===selected)) quickRecipe.value=selected;
-  document.querySelector("#quickRecipeStatus").textContent=term?(matches.length?`${matches.length} match${matches.length===1?"":"es"} found. Select one to fill in its macros.`:"No matches found. Try a recipe name or ingredient."):"Optional — search or select a recipe to fill in all macro fields below.";
+  document.querySelector("#quickRecipeStatus").textContent=matches.length?`${matches.length} ${matches.length===1?"recipe":"recipes"} shown. Select one to fill in its macros.`:"No matches found. Try another search or filter.";
 }
 populateQuickRecipes();
 quickRecipeSearch.addEventListener("input",populateQuickRecipes);
+document.querySelector("#quickRecipeFilters").addEventListener("click",event=>{ const button=event.target.closest("[data-quick-filter]"); if(!button)return; activeQuickRecipeFilter=button.dataset.quickFilter; document.querySelectorAll("#quickRecipeFilters [data-quick-filter]").forEach(chip=>{ const active=chip===button; chip.classList.toggle("active",active); chip.setAttribute("aria-pressed",String(active)); }); populateQuickRecipes(); });
+document.querySelector("#quickRecipeSort").addEventListener("change",populateQuickRecipes);
 quickRecipeSearch.addEventListener("keydown",event=>{ if(event.key==="Enter"){ event.preventDefault(); const first=quickRecipe.options[1]; if(first){ quickRecipe.value=first.value; quickRecipe.dispatchEvent(new Event("change")); } } });
-quickRecipe.addEventListener("change",()=>{ const recipe=RECIPES.find(r=>String(r.id)===quickRecipe.value); if(!recipe)return; document.querySelector("#foodName").value=recipe.name; document.querySelector("#foodServing").value="1 serving"; [["Calories",recipe.cal],["Protein",recipe.p],["Carbs",recipe.c],["Fat",recipe.fat],["Sugar",recipe.s]].forEach(([k,v])=>document.querySelector(`#food${k}`).value=v); updateQuantityHint(); });
+quickRecipe.addEventListener("change",()=>{ const recipe=RECIPES.find(r=>String(r.id)===quickRecipe.value); if(!recipe){document.querySelector("#recipeEntryEditor").hidden=true;document.querySelector("#foodDialog").classList.toggle("meal-entry-dialog",!document.querySelector("#fullMealEntry").hidden);recipeEntryBaseline="";return;} document.querySelector("#foodName").value=recipe.name; document.querySelector("#foodServing").value="1 serving"; [["Calories",recipe.cal],["Protein",recipe.p], ["Carbs",recipe.c],["Fat",recipe.fat],["Sugar",recipe.s]].forEach(([k,v])=>document.querySelector(`#food${k}`).value=v); openRecipeEntryEditor(recipe); });
+document.querySelector("#addRecipeEntryRow").addEventListener("click",()=>recipeEntryRow());
+document.querySelector("#saveRecipeVariation").addEventListener("click",saveRecipeVariation);
 function updateQuantityHint(){ const quantity=Math.max(1,Number(document.querySelector("#foodQuantity").value)||1), values=["Calories","Protein","Carbs","Fat","Sugar"].map(k=>Number(document.querySelector(`#food${k}`).value)||0); document.querySelector("#quantityHint").textContent=quantity===1?"Macros below are for one serving.":`Entry total: ${macroText({cal:values[0]*quantity,p:values[1]*quantity,c:values[2]*quantity,fat:values[3]*quantity,s:values[4]*quantity})}`; }
 document.querySelector("#decreaseQuantity").addEventListener("click",()=>{ const input=document.querySelector("#foodQuantity"); input.value=Math.max(1,Number(input.value)-1); updateQuantityHint(); });
 document.querySelector("#increaseQuantity").addEventListener("click",()=>{ const input=document.querySelector("#foodQuantity"); input.value=Math.max(1,Number(input.value)+1); updateQuantityHint(); });
 document.querySelector("#foodQuantity").addEventListener("input",updateQuantityHint);
 ["Calories","Protein","Carbs","Fat","Sugar"].forEach(k=>document.querySelector(`#food${k}`).addEventListener("input",updateQuantityHint));
+removeRetiredCreatineDefault();
 render();
 const requestedPage=location.hash.slice(1)||localStorage.getItem("daily-fuel-current-page")||"weekly";
 switchPage(requestedPage);

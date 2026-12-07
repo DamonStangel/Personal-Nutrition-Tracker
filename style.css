@@ -203,6 +203,7 @@ body.dark .meal-heading .save-meal { color:#b9d2b5; }
 .meal-total { font-size: 10px; color: #526158; padding-top: 8px; margin-top: 9px; border-top: 1px dashed #dfe4df; }
 .empty-meal { color: #adb5af; font-size: 11px; font-style: italic; }
 dialog { width: min(590px, calc(100% - 28px)); padding: 0; border: 0; border-radius: 16px; box-shadow: 0 24px 80px #10171355; }
+#foodDialog { max-height:calc(100vh - 24px); overflow:auto; }
 .meal-entry-dialog { width:min(980px,calc(100% - 28px)); }
 dialog::backdrop { background: #111a14a8; backdrop-filter: blur(3px); }
 .app-modal { width:min(410px,calc(100% - 28px)); padding:0; background:var(--paper); color:var(--ink); }
@@ -222,6 +223,7 @@ dialog::backdrop { background: #111a14a8; backdrop-filter: blur(3px); }
 .backup-option { display:grid; grid-template-columns:1fr auto; align-items:center; gap:18px; padding:17px 4px; border-bottom:1px solid var(--line); }
 .backup-option strong { display:block; margin-bottom:3px; font:700 13px Manrope; }
 .backup-option .primary-button { justify-self:end; }
+.backup-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
 .default-shake-setting { margin-top:12px; padding:17px; border:1px solid var(--line); border-radius:11px; background:var(--wash); }
 .default-shake-setting > div:first-child strong { display:block; font:700 14px Manrope; }
 .default-shake-setting p { margin:4px 0 13px; color:var(--muted); font-size:11px; }
@@ -306,6 +308,16 @@ dialog form { padding: 25px; display: grid; grid-template-columns: 1fr 1fr; gap:
 label { display: grid; gap: 6px; color: #526158; font-size: 11px; font-weight: 700; }
 .library-picker { display:grid; gap:7px; padding:12px; border-radius:9px; background:#f1f5ef; }
 .library-picker small { color:var(--muted); font-size:9px; font-weight:500; }
+.quick-recipe-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.quick-recipe-tools .filter-group { gap:5px; }
+.quick-recipe-tools .filter-chip { padding:6px 9px; font-size:10px; }
+.quick-recipe-sort { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.quick-recipe-sort select { padding:6px 24px 6px 8px; font-size:10px; }
+.recipe-entry-editor { padding:0 12px 12px; border:1px solid var(--line); border-radius:9px; background:var(--paper); }
+.recipe-entry-editor .ingredient-editor-head { margin:12px 0 9px; }
+.recipe-variation-name { margin-bottom:9px; }
+.recipe-entry-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:9px; }
+.recipe-entry-actions small { color:var(--muted); font-size:10px; }
 .quick-recipe-search { position:relative; }
 .quick-recipe-search span { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:18px; pointer-events:none; }
 .quick-recipe-search input { padding-left:38px; }
@@ -349,6 +361,7 @@ body.dark .food:nth-of-type(even) { background:#2c3a30; }
 body.dark .food:nth-of-type(odd) { background:#39352c; }
 body.dark .meal-heading,body.dark .weight-entry,body.dark .weight-row:nth-child(odd),body.dark .insight-note { background:#344438; }
 body.dark .library-picker,body.dark .close-button,body.dark .ingredient-edit-row { background:#2d3b31; }
+body.dark .quick-recipe-tools .filter-chip.active { color:white; background:var(--green-dark); border-color:var(--green-dark); }
 body.dark .meal-item-row { background:#2d3b31; }
 body.dark .sheet-row { background:#1b251e; }
 body.dark .sheet-row:nth-child(odd) { background:#303f34; }
@@ -434,6 +447,8 @@ input,select { font-size:14px; }
 @media (max-width: 1000px) { .week-grid { grid-template-columns:repeat(7,225px); } }
 @media (max-width: 700px) { .insight-intro { align-items:stretch; flex-direction:column; gap:18px; } .diet-start-card { min-width:0; } }
 @media (max-width: 700px) {
+  .backup-option { grid-template-columns:1fr; gap:10px; }
+  .backup-actions { justify-content:flex-start; }
   body { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   .sidebar { position:static; width:100%; height:68px; padding:15px 18px; flex-direction:row; align-items:center; justify-content:space-between; }
   .brand { padding:0; }
