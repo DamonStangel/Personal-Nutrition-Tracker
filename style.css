@@ -286,10 +286,12 @@ dialog form { padding: 25px; display: grid; grid-template-columns: 1fr 1fr; gap:
 .sheet-row:nth-child(odd) { background:#f6f8f5; }
 .sheet-row strong { font-weight:600; }
 .sheet-row span:nth-child(n+3) { text-align:center; }
-.sheet-total { padding:13px 15px; color:white; background:#304e36; display:flex; justify-content:space-between; align-items:center; }
+.sheet-total { padding:13px 15px; color:white; background:#304e36; display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.sheet-total > div,.builder-total > div { display:grid; gap:3px; }
+.sheet-total > div:last-child,.builder-total > div:last-child { text-align:right; }
 .sheet-total span { font-size:10px; text-transform:uppercase; letter-spacing:1px; }
 .sheet-total strong { font:700 13px Manrope; }
-.recipe-basics { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
+.recipe-basics { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
 .recipe-instructions-editor { display:grid; gap:6px; }
 .recipe-instructions-editor > label { margin:0; }
 .recipe-instructions-editor > small { color:var(--muted); font-size:11px; }
@@ -309,7 +311,7 @@ dialog form { padding: 25px; display: grid; grid-template-columns: 1fr 1fr; gap:
 .remove-ingredient { border:0; background:transparent; color:#a35d50; font-size:18px; }
 .builder-total { margin-top:10px; padding:14px 15px; border-radius:8px; color:white; background:#304e36; display:flex; justify-content:space-between; }
 .builder-total span { font-size:10px; text-transform:uppercase; letter-spacing:1px; }
-.builder-total strong { font-family:Manrope; }
+.builder-total strong { display:block; margin-top:3px; font-family:Manrope; }
 .dialog-heading, .dialog-actions, .full, .nutrition-fields { grid-column: 1 / -1; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: start; margin-bottom: 5px; }
 .close-button { border: 0; background: #f1f4f1; width: 34px; height: 34px; border-radius: 50%; font-size: 22px; }

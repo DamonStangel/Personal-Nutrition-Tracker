@@ -167,7 +167,7 @@
         </div>
         <label class="recipe-variation-name">Name for saved variation<input id="recipeEntryName" placeholder="e.g. Russet Potato Fries — larger serving"></label>
         <div class="ingredient-editor" id="recipeEntryRows"></div>
-        <div class="builder-total"><span>Adjusted recipe total</span><strong id="recipeEntryTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
+        <div class="builder-total"><span>Per serving macros</span><strong id="recipeEntryTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
         <div class="recipe-entry-actions"><small id="recipeEntryStatus" aria-live="polite">Editing this entry won’t change the saved recipe.</small><button id="saveRecipeVariation" type="button" class="library-save-button" hidden>Save as new recipe</button></div>
       </section>
       <label class="full">Food name<input id="foodName" required placeholder="e.g. Chicken salad ranch"></label>
@@ -205,11 +205,11 @@
       </div>
       <div id="recipeReadView" class="full"></div>
       <div id="recipeEditView" class="full" hidden>
-        <div class="recipe-basics"><label>Recipe name<input id="newRecipeName" required placeholder="e.g. High protein chicken pasta"></label><label>Category<select id="newRecipeType"><option value="meal">Meal</option><option value="breakfast">Breakfast</option><option value="side">Side</option></select></label></div>
-        <div class="ingredient-editor-head"><div><strong>Ingredients</strong><small>Enter the package-label macros for the exact quantity used.</small></div><button id="addIngredientRow" type="button" class="ghost-button">＋ Add ingredient</button></div>
+        <div class="recipe-basics"><label>Recipe name<input id="newRecipeName" required placeholder="e.g. High protein chicken pasta"></label><label>Category<select id="newRecipeType"><option value="meal">Meal</option><option value="breakfast">Breakfast</option><option value="side">Side</option></select></label><label>Servings this recipe makes<input id="recipeServings" type="number" min="0.25" step="0.25" value="1" required></label></div>
+        <div class="ingredient-editor-head"><div><strong>Ingredients</strong><small>Enter amounts and macros for the full batch; per-serving macros divide by servings made.</small></div><button id="addIngredientRow" type="button" class="ghost-button">＋ Add ingredient</button></div>
         <div class="ingredient-editor" id="ingredientEditor"></div>
         <div class="recipe-instructions-editor full"><label for="recipeInstructions">Instructions</label><small>Add one step per line. These will appear with the recipe details.</small><textarea id="recipeInstructions" rows="5" placeholder="Prepare the ingredients&#10;Cook until done&#10;Serve"></textarea></div>
-        <div class="builder-total"><span>Calculated recipe total</span><strong id="builderTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
+        <div class="builder-total"><div><span>Per serving</span><strong id="builderTotal">0cal · 0p · 0c · 0f · 0s</strong></div><div><span>Full recipe</span><strong id="builderBatchTotal">0cal · 0p · 0c · 0f · 0s</strong></div></div>
       </div>
       <div class="dialog-actions full" id="recipeDialogActions"></div>
     </form>
