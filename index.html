@@ -208,6 +208,7 @@
         <div class="recipe-basics"><label>Recipe name<input id="newRecipeName" required placeholder="e.g. High protein chicken pasta"></label><label>Category<select id="newRecipeType"><option value="meal">Meal</option><option value="breakfast">Breakfast</option><option value="side">Side</option></select></label></div>
         <div class="ingredient-editor-head"><div><strong>Ingredients</strong><small>Enter the package-label macros for the exact quantity used.</small></div><button id="addIngredientRow" type="button" class="ghost-button">＋ Add ingredient</button></div>
         <div class="ingredient-editor" id="ingredientEditor"></div>
+        <div class="recipe-instructions-editor full"><label for="recipeInstructions">Instructions</label><small>Add one step per line. These will appear with the recipe details.</small><textarea id="recipeInstructions" rows="5" placeholder="Prepare the ingredients&#10;Cook until done&#10;Serve"></textarea></div>
         <div class="builder-total"><span>Calculated recipe total</span><strong id="builderTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
       </div>
       <div class="dialog-actions full" id="recipeDialogActions"></div>
