@@ -161,14 +161,16 @@
         <small id="quickRecipeStatus" aria-live="polite">Optional — search or select a recipe to fill in all macro fields below.</small>
       </div>
       <section id="recipeEntryEditor" class="recipe-entry-editor full" hidden aria-label="Ingredients for this entry">
-        <div class="ingredient-editor-head">
-          <div><strong>Ingredients for this entry</strong><small>Changes here apply to this day’s entry only.</small></div>
-          <button id="addRecipeEntryRow" type="button" class="ghost-button">＋ Add ingredient</button>
+        <button id="toggleRecipeEntryEditor" class="recipe-entry-toggle" type="button" aria-expanded="false" aria-controls="recipeEntryBody">
+          <span><strong>Ingredients for this entry</strong><small>Optional · change ingredients for this day only</small></span><span class="recipe-entry-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div id="recipeEntryBody" hidden>
+          <div class="ingredient-editor-head"><div><strong>Ingredients</strong><small>Changes here apply to this day’s entry only.</small></div><button id="addRecipeEntryRow" type="button" class="ghost-button">＋ Add ingredient</button></div>
+          <label class="recipe-variation-name">Name for saved variation<input id="recipeEntryName" placeholder="e.g. Russet Potato Fries — larger serving"></label>
+          <div class="ingredient-editor" id="recipeEntryRows"></div>
+          <div class="builder-total"><span>Per serving macros</span><strong id="recipeEntryTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
+          <div class="recipe-entry-actions"><small id="recipeEntryStatus" aria-live="polite">Editing this entry won’t change the saved recipe.</small><button id="saveRecipeVariation" type="button" class="library-save-button" hidden>Save as new recipe</button></div>
         </div>
-        <label class="recipe-variation-name">Name for saved variation<input id="recipeEntryName" placeholder="e.g. Russet Potato Fries — larger serving"></label>
-        <div class="ingredient-editor" id="recipeEntryRows"></div>
-        <div class="builder-total"><span>Per serving macros</span><strong id="recipeEntryTotal">0cal · 0p · 0c · 0f · 0s</strong></div>
-        <div class="recipe-entry-actions"><small id="recipeEntryStatus" aria-live="polite">Editing this entry won’t change the saved recipe.</small><button id="saveRecipeVariation" type="button" class="library-save-button" hidden>Save as new recipe</button></div>
       </section>
       <label class="full">Food name<input id="foodName" required placeholder="e.g. Chicken salad ranch"></label>
       <label class="full">Serving / amount used<input id="foodServing" placeholder="e.g. 196g, 1 cup, 2 slices"></label>
