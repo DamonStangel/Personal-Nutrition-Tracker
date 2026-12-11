@@ -522,3 +522,20 @@ removeRetiredCreatineDefault();
 render();
 const requestedPage=location.hash.slice(1)||localStorage.getItem("daily-fuel-current-page")||"weekly";
 switchPage(requestedPage);
+let lastSeenLocalDate=localDateValue(),localDayChangeTimer=null;
+function refreshDateDependentViews(){
+  const today=localDateValue(); if(today===lastSeenLocalDate)return;
+  lastSeenLocalDate=today; render();
+  if(currentPage==="insights")renderInsights();
+}
+function scheduleLocalDayChangeCheck(){
+  clearTimeout(localDayChangeTimer);
+  const now=new Date(),nextMidnight=new Date(now); nextMidnight.setDate(now.getDate()+1); nextMidnight.setHours(0,0,0,100);
+  localDayChangeTimer=setTimeout(()=>{refreshDateDependentViews();scheduleLocalDayChangeCheck();},Math.max(1000,nextMidnight.getTime()-now.getTime()));
+}
+window.addEventListener("focus",refreshDateDependentViews);
+window.addEventListener("pageshow",refreshDateDependentViews);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshDateDependentViews();});
+document.addEventListener("pointerdown",refreshDateDependentViews,{capture:true,passive:true});
+document.addEventListener("keydown",refreshDateDependentViews,{capture:true});
+scheduleLocalDayChangeCheck();
